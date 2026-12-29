@@ -1,0 +1,2 @@
+# Lets the logged-in user talk to Asetek SimSports devices.
+KERNEL=="hidraw*", ATTRS{idVendor}=="2433", MODE="0660", TAG+="uaccess"

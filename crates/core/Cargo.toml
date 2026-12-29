@@ -1,0 +1,18 @@
+[package]
+name = "companion-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+anyhow.workspace = true
+asetek-protocol.workspace = true
+directories = "6"
+roxmltree = "0.21"
+serde = { version = "1", features = ["derive"] }
+sysinfo = { version = "0.37", default-features = false, features = ["system"] }
+toml = "0.9"
+ureq = "3"
