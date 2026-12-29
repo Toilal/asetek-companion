@@ -2,18 +2,19 @@
 name = "asetek-companion-ui"
 version.workspace = true
 edition.workspace = true
+rust-version.workspace = true
 license.workspace = true
 
 [lints]
 workspace = true
 
 [build-dependencies]
-tauri-build = "2"
+tauri-build = { version = "2", features = [] }
 
 [dependencies]
 companion-ipc.workspace = true
 anyhow.workspace = true
-tauri = "2"
+tauri = { version = "2", features = [] }
 tauri-plugin-single-instance = "2"
 
 [dev-dependencies]
