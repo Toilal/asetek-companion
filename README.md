@@ -19,7 +19,8 @@ chose for that game or, if you chose none, the one Asetek recommends.
 | Download Asetek's recommended presets | yes |
 | A custom profile per game, from Asetek's or another game's | yes, imported with RaceHub |
 | Write profiles into the wheelbase | not yet: use RaceHub |
-| Pedals, wheels, handbrake, shifter | detected only |
+| Test page: rotation, buttons, pedals, handbrake and shifter, live | yes, not yet tried on hardware |
+| Configure pedals, wheels, handbrake, shifter | not yet: use RaceHub |
 | Firmware updates | never: use RaceHub ([safety rules](docs/SAFETY.md)) |
 
 ## Requirements

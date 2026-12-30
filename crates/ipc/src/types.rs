@@ -1,5 +1,6 @@
 use std::{collections::BTreeMap, fmt};
 
+use asetek_protocol::Kind;
 pub use companion_core::config::{Choice, Config, Theme};
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
@@ -215,6 +216,22 @@ pub enum DeviceKind {
     Pedals,
     Handbrake,
     Shifter,
+}
+
+impl From<(Kind, &str)> for Device {
+    fn from((kind, name): (Kind, &str)) -> Self {
+        let kind = match kind {
+            Kind::Wheelbase => DeviceKind::Wheelbase,
+            Kind::Wheel => DeviceKind::Wheel,
+            Kind::Pedals => DeviceKind::Pedals,
+            Kind::Handbrake => DeviceKind::Handbrake,
+            Kind::Shifter => DeviceKind::Shifter,
+        };
+        Self {
+            kind,
+            name: name.into(),
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

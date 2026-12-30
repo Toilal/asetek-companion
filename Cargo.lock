@@ -118,7 +118,9 @@ name = "asetek-companion-ui"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "asetek-device",
  "companion-ipc",
+ "serde",
  "serde_json",
  "tauri",
  "tauri-build",
@@ -152,6 +154,7 @@ version = "0.1.0"
 dependencies = [
  "asetek-protocol",
  "hidapi",
+ "hidreport",
  "thiserror 2.0.27",
 ]
 
@@ -666,6 +669,7 @@ dependencies = [
 name = "companion-ipc"
 version = "0.1.0"
 dependencies = [
+ "asetek-protocol",
  "companion-core",
  "directories",
  "interprocess",
@@ -1632,6 +1636,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "hidreport"
+version = "0.6.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "6bba4f2ebef8032ef0125a72c7052481c9d63e50f1d48d35c0933ae11aa58c6d"
+dependencies = [
+ "hut",
+ "thiserror 2.0.27",
+]
+
+[[package]]
 name = "html5ever"
 version = "0.40.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1680,6 +1694,12 @@ name = "httparse"
 version = "1.10.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "6dbf3de79e51f3d586ab4cb9d5c3e2c14aa28ed23d180cf89b4df0454a69cc87"
+
+[[package]]
+name = "hut"
+version = "0.5.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "c882ba3379c41a5713a111ea16bddf8d337c439630db6ec5f7ece7d1e7e29c5c"
 
 [[package]]
 name = "hybrid-array"

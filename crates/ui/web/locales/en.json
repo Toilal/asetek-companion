@@ -127,5 +127,18 @@
   "theme": "Theme",
   "themeSystem": "Default (system)",
   "light": "Light",
-  "dark": "Dark"
+  "dark": "Dark",
+  "test": "Test",
+  "testText": "Turn the wheel, press each button and each pedal: everything the devices send shows here. Nothing is sent to them.",
+  "startAgain": "Start again",
+  "angleText": "Computed from the {range}° of the active profile.",
+  "noInput": "Nothing received yet: use it.",
+  "baseInputs": "Buttons and pedals plugged into the wheelbase show here once used.",
+  "tried": "{count} of {total} buttons tried",
+  "axis": "Axis {name}",
+  "accelerator": "Throttle",
+  "brake": "Brake",
+  "clutch": "Clutch",
+  "notDetected": "Not detected: {names}.",
+  "cannotRead": "Cannot read {name}: {detail}. On Linux, check that the udev rule of the README is installed."
 }

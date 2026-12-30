@@ -127,5 +127,18 @@
   "theme": "Tema",
   "themeSystem": "Predeterminado (sistema)",
   "light": "Claro",
-  "dark": "Oscuro"
+  "dark": "Oscuro",
+  "test": "Prueba",
+  "testText": "Gira el volante, pulsa cada botón y cada pedal: todo lo que envían los dispositivos aparece aquí. No se les envía nada.",
+  "startAgain": "Empezar de nuevo",
+  "angleText": "Calculado a partir de los {range}° del perfil activo.",
+  "noInput": "Nada recibido todavía: úsalo.",
+  "baseInputs": "Los botones y pedales conectados a la base aparecen aquí al usarlos.",
+  "tried": "{count} de {total} botones probados",
+  "axis": "Eje {name}",
+  "accelerator": "Acelerador",
+  "brake": "Freno",
+  "clutch": "Embrague",
+  "notDetected": "No detectado: {names}.",
+  "cannotRead": "No se puede leer {name}: {detail}. En Linux, comprueba que la regla udev del README está instalada."
 }

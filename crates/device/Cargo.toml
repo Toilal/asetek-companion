@@ -12,3 +12,4 @@ workspace = true
 asetek-protocol.workspace = true
 thiserror.workspace = true
 hidapi = { version = "2.6", default-features = false, features = ["linux-native-basic-udev", "windows-native"] }
+hidreport = "0.6"

@@ -127,5 +127,18 @@
   "theme": "Thème",
   "themeSystem": "Par défaut (système)",
   "light": "Clair",
-  "dark": "Sombre"
+  "dark": "Sombre",
+  "test": "Test",
+  "testText": "Tourne le volant, appuie sur chaque bouton et chaque pédale : tout ce que les périphériques envoient s'affiche ici. Rien ne leur est envoyé.",
+  "startAgain": "Recommencer",
+  "angleText": "Calculé d'après les {range}° du profil actif.",
+  "noInput": "Rien reçu pour l'instant : utilise-le.",
+  "baseInputs": "Les boutons et les pédales reliés à la base s'affichent ici dès qu'ils sont utilisés.",
+  "tried": "{count} boutons essayés sur {total}",
+  "axis": "Axe {name}",
+  "accelerator": "Accélérateur",
+  "brake": "Frein",
+  "clutch": "Embrayage",
+  "notDetected": "Non détecté : {names}.",
+  "cannotRead": "Impossible de lire {name} : {detail}. Sous Linux, vérifie que la règle udev du README est installée."
 }

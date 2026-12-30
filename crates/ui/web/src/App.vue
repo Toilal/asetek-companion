@@ -10,6 +10,7 @@ import {
   mdiSteering,
   mdiTune,
   mdiFootPrint,
+  mdiPulse,
 } from "@mdi/js";
 import { type Component, computed, shallowRef, watch } from "vue";
 import { useLocale } from "vuetify";
@@ -21,6 +22,7 @@ import GamesPage from "./pages/GamesPage.vue";
 import HomePage from "./pages/HomePage.vue";
 import PlannedPage from "./pages/PlannedPage.vue";
 import WheelbasePage from "./pages/WheelbasePage.vue";
+import TestPage from "./pages/TestPage.vue";
 import { useCompanion } from "./stores/companion.ts";
 import { useWindowTheme } from "./theme.ts";
 
@@ -33,6 +35,7 @@ interface Page {
 const PAGES: Page[] = [
   { id: "home", icon: mdiHome, component: HomePage },
   { id: "games", icon: mdiGamepadVariant, component: GamesPage },
+  { id: "test", icon: mdiPulse, component: TestPage },
   { id: "wheelbase", icon: mdiTune, component: WheelbasePage },
   { id: "wheel", icon: mdiSteering },
   { id: "pedals", icon: mdiFootPrint },

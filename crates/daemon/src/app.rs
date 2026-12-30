@@ -12,7 +12,8 @@ use companion_core::{
     custom, games, presets,
 };
 use companion_ipc::{
-    Failure, Message, PresetsState, Reply, Request, Setting, Template, VERSION, View, build_of,
+    Device, Failure, Message, PresetsState, Reply, Request, Setting, Template, VERSION, View,
+    build_of,
 };
 
 use crate::{
@@ -229,7 +230,7 @@ impl App {
     /// or if the base was just connected or their number changed.
     fn refresh(&self, full: bool) {
         let devices = asetek_device::connected().unwrap_or_default();
-        lock(&self.view).devices = devices.into_iter().map(view::device).collect();
+        lock(&self.view).devices = devices.into_iter().map(Device::from).collect();
         if let Err(e) = self.try_refresh(full) {
             if full {
                 self.show_snapshot();

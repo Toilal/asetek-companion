@@ -3,6 +3,11 @@
 Observe only: record what RaceHub sends, and never try commands to see what they do.
 Read [the safety rules](../SAFETY.md) first, and do not record a firmware update.
 
+## Inputs
+
+The "Test" page of the interface shows the axes and the buttons of any device, from its own
+report descriptor. Use it to tell which axis is which pedal, and which number is which button.
+
 ## Descriptors, on Linux
 
 These commands do not send any configuration command.

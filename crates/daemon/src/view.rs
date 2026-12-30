@@ -1,28 +1,14 @@
 //! Fills the [`View`] sent to clients.
 
-use asetek_protocol::{Kind, Model, SETTINGS, Settings, Status, is_ui_state};
+use asetek_protocol::{Model, SETTINGS, Settings, Status, is_ui_state};
 use companion_core::{
     custom::LIMITS,
     games::{GAMES, Game},
     presets::Preset,
 };
-use companion_ipc::{Base, Device, DeviceKind, GameView, PresetState, PresetView, ProfileView};
+use companion_ipc::{Base, GameView, PresetState, PresetView, ProfileView};
 
 use crate::service::{Advice, Stored, advise};
-
-pub fn device((kind, name): (Kind, &str)) -> Device {
-    let kind = match kind {
-        Kind::Wheelbase => DeviceKind::Wheelbase,
-        Kind::Wheel => DeviceKind::Wheel,
-        Kind::Pedals => DeviceKind::Pedals,
-        Kind::Handbrake => DeviceKind::Handbrake,
-        Kind::Shifter => DeviceKind::Shifter,
-    };
-    Device {
-        kind,
-        name: name.into(),
-    }
-}
 
 pub fn base(model: Model, status: &Status) -> Base {
     Base {

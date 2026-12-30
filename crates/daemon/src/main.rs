@@ -1,5 +1,5 @@
 //! The background service: owns the wheelbase, detects games, switches profiles.
-//! The command line and the interface only talk to it.
+//! The command line and the interface send nothing to a device by themselves.
 #![cfg_attr(windows, windows_subsystem = "windows")]
 
 mod app;

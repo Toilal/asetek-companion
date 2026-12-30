@@ -1,5 +1,8 @@
-//! The graphical interface: a page that talks to the daemon.
+//! The graphical interface: a page that talks to the daemon. Only the test page
+//! reads the devices by itself, and sends them nothing.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
+mod inputs;
 
 use anyhow::Result;
 use companion_ipc::{Endpoint, Failure, Reply, Request};
@@ -17,6 +20,7 @@ fn start_daemon() -> Result<(), Failure> {
 
 fn main() -> Result<()> {
     tauri::Builder::default()
+        .manage(inputs::Watch::default())
         .plugin(tauri_plugin_single_instance::init(|handle, _, _| {
             if let Some(window) = handle.get_webview_window("main") {
                 let _ = window.unminimize();
@@ -24,7 +28,12 @@ fn main() -> Result<()> {
             }
         }))
         .plugin(tauri_plugin_opener::init())
-        .invoke_handler(tauri::generate_handler![request, start_daemon])
+        .invoke_handler(tauri::generate_handler![
+            request,
+            start_daemon,
+            inputs::watch_inputs,
+            inputs::unwatch_inputs
+        ])
         .run(tauri::generate_context!())?;
     Ok(())
 }

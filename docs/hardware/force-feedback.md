@@ -2,7 +2,8 @@
 
 The base is a standard USB HID joystick with force feedback: it follows the
 [USB PID class](https://www.usb.org/document-library/device-class-definition-pid-10-0).
-The operating system handles these reports. This project only skips them.
+The operating system handles these reports. This project sends none of them: its test page
+only reads the joystick.
 
 The layouts below are captured: they come from the
 [report descriptor of a La Prima](https://github.com/moonrail/asetek_wheelbase_cli/blob/main/hid_reports/la_prima_wheelbase_hid_report.txt).

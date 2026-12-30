@@ -9,6 +9,7 @@ license.workspace = true
 workspace = true
 
 [dependencies]
+asetek-protocol.workspace = true
 companion-core.workspace = true
 directories = "6"
 interprocess = "2"

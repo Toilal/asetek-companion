@@ -1,5 +1,7 @@
 //! Talks to a wheelbase over HID. Only [`Command`] values can be sent.
 
+pub mod inputs;
+
 use std::{
     collections::BTreeSet,
     time::{Duration, Instant},

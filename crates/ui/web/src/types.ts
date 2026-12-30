@@ -108,3 +108,20 @@ export interface View {
   profiles: Profile[];
   games: Game[];
 }
+
+// What the interface reads from the devices: see crates/ui/src/inputs.rs.
+
+export interface Controller {
+  kind: DeviceKind;
+  name: string;
+  received: boolean;
+  axes: [name: string, value: number][];
+  buttons: boolean[];
+  hats: (number | null)[];
+}
+
+export interface Inputs {
+  controllers: Controller[];
+  failed: { kind: DeviceKind; name: string; detail: string }[];
+  error: string | null;
+}
