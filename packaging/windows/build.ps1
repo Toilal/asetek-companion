@@ -1,5 +1,5 @@
 # Builds the Windows installer into target\release\bundle\nsis.
-# Needs Node.js, for Tauri's command line.
+# Needs Node.js, in the version of .node-version.
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $true
 $root = Resolve-Path "$PSScriptRoot\..\.."
@@ -15,6 +15,7 @@ try {
         Copy-Item "target\release\$name.exe" "$binaries\$name-$target.exe"
     }
     Set-Location crates\ui
-    npx --yes '@tauri-apps/cli@2' build --config "$root\packaging\windows\bundle.json"
+    npm ci
+    npx tauri build --config "$root\packaging\windows\bundle.json"
 }
 finally { Pop-Location }

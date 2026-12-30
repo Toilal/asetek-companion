@@ -1,0 +1,3 @@
+{
+  "build": { "beforeDevCommand": "npx vite", "devUrl": "http://localhost:1420" }
+}

@@ -15,6 +15,15 @@ jobs:
       - run: rustup update stable --no-self-update && rustup default stable
       - if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev librsvg2-dev
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .node-version
+          cache: npm
+          cache-dependency-path: crates/ui/package-lock.json
+      - run: npm ci
+        working-directory: crates/ui
+      - run: npm run check
+        working-directory: crates/ui
       - run: cargo fmt --check
       - run: cargo clippy --locked --all-targets -- -D warnings
       - run: cargo test --locked

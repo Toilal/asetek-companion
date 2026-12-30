@@ -1,2 +1,4 @@
 /gen
 /binaries
+/dist
+/node_modules
