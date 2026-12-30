@@ -1,0 +1,11 @@
+{
+  "name": "asetek-companion",
+  "private": true,
+  "engines": { "node": ">=26" },
+  "scripts": {
+    "dev": "npm --prefix crates/ui run dev",
+    "check": "npm --prefix crates/ui run check",
+    "format": "npm --prefix crates/ui run format",
+    "lint:fix": "npm --prefix crates/ui run lint:fix"
+  }
+}

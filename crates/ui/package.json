@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "tauri dev --config tauri.dev.json",
+    "dev": "node dev.js",
     "build": "npm run typecheck && vite build",
     "typecheck": "tsc --runExternalCode",
     "lint": "oxlint",

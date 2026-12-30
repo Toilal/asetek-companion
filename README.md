@@ -121,11 +121,11 @@ the folder, and on Linux `~/.local/share/applications/asetek-companion-ui.deskto
 `cargo test`. Crates: `protocol` (frames, no I/O), `device` (HID), `core` (games, rules,
 presets), `ipc` (requests to the service), `daemon`, `cli`, `ui` (Tauri).
 
-The page is in `crates/ui/web`: Vue 3, Vuetify, Pinia and TypeScript 7. In `crates/ui`:
+The page is in `crates/ui/web`: Vue 3, Vuetify, Pinia and TypeScript 7. From the root of the project:
 
 | | |
 |---|---|
-| `npm run dev` | the interface, updated as you edit the page (run `cargo build` and `npm ci` first) |
+| `npm run dev` | everything, reloaded as you edit: the page, the interface and the service |
 | `npm run check` | format (oxfmt), lint (oxlint), types and tests |
 | `npm run format`, `npm run lint:fix` | fix what can be |
 
