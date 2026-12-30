@@ -21,13 +21,18 @@ const companion = useCompanion();
 const editing = ref<string | null>(null);
 const edited = computed(() => props.view.games.find((g) => g.id === editing.value));
 const known = computed(() => profilesKnown(props.view));
-const rows = computed(() =>
-  props.view.games.map((game) => ({
-    game,
-    custom: part(props.view.config.games[game.id], "custom"),
-    alert: gameAlert(props.view, game),
-  })),
-);
+const row = (game: Game) => ({
+  game,
+  custom: part(props.view.config.games[game.id], "custom"),
+  alert: gameAlert(props.view, game),
+});
+const sections = computed(() => {
+  const { games, installed } = props.view;
+  return [
+    { title: "installed", rows: games.filter((g) => installed.includes(g.id)).map(row) },
+    { title: "notInstalled", rows: games.filter((g) => !installed.includes(g.id)).map(row) },
+  ] as const;
+});
 
 /** Chooses the custom profile, which starts as a copy of Asetek's, and opens it. */
 async function customize(game: Game) {
@@ -70,31 +75,35 @@ function close() {
       />
     </div>
     <p>{{ t("gamesText") }} {{ t(`s_${view.presets}`) }}</p>
-    <v-table class="bg-transparent">
-      <thead>
-        <tr>
-          <th scope="col" class="game">{{ t("gameColumn") }}</th>
-          <th scope="col">{{ t("profile") }}</th>
-        </tr>
-      </thead>
-      <tbody>
-        <tr v-for="{ game, custom, alert } in rows" :key="game.id">
-          <td>
-            {{ game.name }}
-            <small v-if="game.id === view.running" class="d-block text-primary">{{ t("playing") }}</small>
-          </td>
-          <td>
-            <div class="choice">
-              <ChoiceSelect :view="view" :game="game" @custom="customize(game)" />
-              <v-btn v-if="custom" variant="tonal" color="default" @click="editing = game.id">{{
-                t("edit")
-              }}</v-btn>
-              <AlertMarker v-if="alert" :alert="alert" />
-            </div>
-          </td>
-        </tr>
-      </tbody>
-    </v-table>
+    <section v-for="{ title, rows } in sections" :key="title">
+      <h3>{{ t(title) }}</h3>
+      <p v-if="title === 'installed' && !rows.length">{{ t("noneInstalled") }}</p>
+      <v-table v-if="rows.length" class="bg-transparent">
+        <thead>
+          <tr>
+            <th scope="col" class="game">{{ t("gameColumn") }}</th>
+            <th scope="col">{{ t("profile") }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr v-for="{ game, custom, alert } in rows" :key="game.id">
+            <td>
+              {{ game.name }}
+              <small v-if="game.id === view.running" class="d-block text-primary">{{ t("playing") }}</small>
+            </td>
+            <td>
+              <div class="choice">
+                <ChoiceSelect :view="view" :game="game" @custom="customize(game)" />
+                <v-btn v-if="custom" variant="tonal" color="default" @click="editing = game.id">{{
+                  t("edit")
+                }}</v-btn>
+                <AlertMarker v-if="alert" :alert="alert" />
+              </div>
+            </td>
+          </tr>
+        </tbody>
+      </v-table>
+    </section>
   </template>
 </template>
 

@@ -140,5 +140,8 @@
   "brake": "Brake",
   "clutch": "Clutch",
   "notDetected": "Not detected: {names}.",
-  "cannotRead": "Cannot read {name}: {detail}. On Linux, check that the udev rule of the README is installed."
+  "cannotRead": "Cannot read {name}: {detail}. On Linux, check that the udev rule of the README is installed.",
+  "noneInstalled": "No installed game was found.",
+  "notInstalled": "Not installed",
+  "installed": "Installed"
 }

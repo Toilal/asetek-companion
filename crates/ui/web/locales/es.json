@@ -140,5 +140,8 @@
   "brake": "Freno",
   "clutch": "Embrague",
   "notDetected": "No detectado: {names}.",
-  "cannotRead": "No se puede leer {name}: {detail}. En Linux, comprueba que la regla udev del README está instalada."
+  "cannotRead": "No se puede leer {name}: {detail}. En Linux, comprueba que la regla udev del README está instalada.",
+  "noneInstalled": "No se encontró ningún juego instalado.",
+  "notInstalled": "No instalados",
+  "installed": "Instalados"
 }

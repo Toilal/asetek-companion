@@ -15,6 +15,7 @@ chose for that game or, if you chose none, the one Asetek recommends.
 | | |
 |---|---|
 | Detect 20 games and switch profiles | yes |
+| Find the installed games: Steam, Epic, Heroic, programs of Windows | yes |
 | Show the wheelbase's state, profiles and settings | yes |
 | Download Asetek's recommended presets | yes |
 | A custom profile per game, from Asetek's or another game's | yes, imported with RaceHub |

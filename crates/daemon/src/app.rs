@@ -9,7 +9,9 @@ use asetek_device::Wheelbase;
 use asetek_protocol::{Model, SETTINGS, Settings};
 use companion_core::{
     config::{Choice, Config},
-    custom, games, presets,
+    custom, games,
+    installed::installed,
+    presets,
 };
 use companion_ipc::{
     Device, Failure, Message, PresetsState, Reply, Request, Setting, Template, VERSION, View,
@@ -24,6 +26,8 @@ use crate::{
 };
 
 const TICK: Duration = Duration::from_secs(2);
+/// Between two searches of the installed games.
+const SEARCH: Duration = Duration::from_secs(30);
 const FRESH: Duration = Duration::from_millis(1500);
 
 /// What the tray icon has to know.
@@ -84,6 +88,7 @@ impl App {
             refreshed: Mutex::default(),
             notify,
         });
+        app.find_games();
         app.show_snapshot();
         app
     }
@@ -107,7 +112,10 @@ impl App {
                     self.refresh(false);
                 }
             }
-            Request::Refresh => self.refresh(true),
+            Request::Refresh => {
+                self.find_games();
+                self.refresh(true);
+            }
             Request::Activate { name, slot } => {
                 let done = {
                     let _device = lock(&self.device);
@@ -207,11 +215,21 @@ impl App {
 
     fn view(&self) -> View {
         let config = lock(&self.config).clone();
+        let mut view = lock(&self.view).clone();
+        // However it was installed.
+        view.installed.extend(view.running.clone());
+        view.installed.sort();
+        view.installed.dedup();
         View {
             config,
             autostart: autostart::is_enabled(),
-            ..lock(&self.view).clone()
+            ..view
         }
+    }
+
+    fn find_games(&self) {
+        let found = installed().into_iter().map(Into::into).collect();
+        lock(&self.view).installed = found;
     }
 
     fn edit(&self, change: impl FnOnce(&mut Config)) -> Result<(), Failure> {
@@ -351,7 +369,12 @@ impl App {
 
     fn watch_games(&self) {
         let mut automation = Automation::default();
+        let mut searched = Instant::now();
         loop {
+            if searched.elapsed() > SEARCH {
+                self.find_games();
+                searched = Instant::now();
+            }
             let mut config = lock(&self.config).clone();
             if !config.automatic {
                 config.games.clear();

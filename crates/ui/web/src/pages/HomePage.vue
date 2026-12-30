@@ -12,14 +12,19 @@ const companion = useCompanion();
 const onOff = (value: boolean) => t(value ? "on" : "off");
 const stats = computed(() => {
   const { base, games, profiles, running } = props.view;
-  if (!base) return [];
+  const game = {
+    label: t("game"),
+    value: games.find((g) => g.id === running)?.name ?? running ?? t("none"),
+    color: running ? "text-primary" : undefined,
+  };
+  if (!base) return [game];
   return [
     {
       label: t("activeProfile"),
       value: profiles.find((p) => p.index === base.active)?.name ?? base.active,
       color: "text-primary",
     },
-    { label: t("game"), value: games.find((g) => g.id === running)?.name ?? running ?? t("none") },
+    game,
     base.motor_faults
       ? { label: t("faults"), value: `0x${base.motor_faults.toString(16)}`, color: "text-error" }
       : {
@@ -57,16 +62,14 @@ const languages = computed(() => [
 </script>
 
 <template>
-  <template v-if="view.base">
-    <h2>Asetek {{ view.base.model }}</h2>
-    <div class="stats">
-      <v-card v-for="stat in stats" :key="stat.label" flat class="pa-4">
-        <div class="text-medium-emphasis">{{ stat.label }}</div>
-        <b :class="stat.color">{{ stat.value }}</b>
-      </v-card>
-    </div>
-  </template>
+  <h2 v-if="view.base">Asetek {{ view.base.model }}</h2>
   <OfflineNotice v-else :error="view.error" />
+  <div class="stats">
+    <v-card v-for="stat in stats" :key="stat.label" flat class="pa-4">
+      <div class="text-medium-emphasis">{{ stat.label }}</div>
+      <b :class="stat.color">{{ stat.value }}</b>
+    </v-card>
+  </div>
 
   <h3>{{ t("automation") }}</h3>
   <v-checkbox

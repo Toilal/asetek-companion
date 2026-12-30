@@ -190,6 +190,9 @@ pub struct View {
     pub message: Option<Message>,
     /// Why there is no `base`.
     pub error: Option<Failure>,
+    /// Ids of the games found on this computer.
+    #[serde(default)]
+    pub installed: Vec<String>,
     /// Id of the running game.
     pub running: Option<String>,
     pub base: Option<Base>,

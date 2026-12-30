@@ -432,9 +432,16 @@ fn print_games(view: &View) {
             (_, [p]) => preset_state("preset", p),
             (_, several) => format!("{} presets, depending on the car", several.len()),
         };
-        let mark = if running { '*' } else { ' ' };
+        let mark = if running {
+            '*'
+        } else if view.installed.contains(&g.id) {
+            '+'
+        } else {
+            ' '
+        };
         println!("{mark} {:<13} {:<28} {profile:<26} {preset}", g.id, g.name);
     }
+    println!("\n* running, + installed");
 }
 
 fn print_options(view: &View) {

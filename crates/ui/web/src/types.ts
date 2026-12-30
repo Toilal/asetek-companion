@@ -101,6 +101,7 @@ export interface View {
   devices: { kind: DeviceKind; name: string }[];
   message: Switched | Failure | null;
   error: Failure | null;
+  installed: string[];
   running: string | null;
   base: Base | null;
   model: string | null;
