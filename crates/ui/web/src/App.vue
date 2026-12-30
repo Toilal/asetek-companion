@@ -4,6 +4,7 @@ import {
   mdiCarBrakeParking,
   mdiGamepadVariant,
   mdiHome,
+  mdiInformationOutline,
   mdiLedOn,
   mdiMonitor,
   mdiSteering,
@@ -14,11 +15,14 @@ import { type Component, computed, shallowRef, watch } from "vue";
 import { useLocale } from "vuetify";
 import icon from "./assets/icon.svg";
 import { type Key, language, say, setLanguage, t } from "./i18n.ts";
+import ConnectionStatus from "./components/ConnectionStatus.vue";
+import AboutPage from "./pages/AboutPage.vue";
 import GamesPage from "./pages/GamesPage.vue";
 import HomePage from "./pages/HomePage.vue";
 import PlannedPage from "./pages/PlannedPage.vue";
 import WheelbasePage from "./pages/WheelbasePage.vue";
 import { useCompanion } from "./stores/companion.ts";
+import { useWindowTheme } from "./theme.ts";
 
 interface Page {
   id: Key;
@@ -28,8 +32,8 @@ interface Page {
 
 const PAGES: Page[] = [
   { id: "home", icon: mdiHome, component: HomePage },
-  { id: "wheelbase", icon: mdiTune, component: WheelbasePage },
   { id: "games", icon: mdiGamepadVariant, component: GamesPage },
+  { id: "wheelbase", icon: mdiTune, component: WheelbasePage },
   { id: "wheel", icon: mdiSteering },
   { id: "pedals", icon: mdiFootPrint },
   { id: "led", icon: mdiLedOn },
@@ -38,8 +42,12 @@ const PAGES: Page[] = [
   { id: "shifter", icon: mdiCarShiftPattern },
 ];
 
+const ABOUT: Page = { id: "about", icon: mdiInformationOutline };
+
 const companion = useCompanion();
 const page = shallowRef(PAGES[0]!);
+
+useWindowTheme(() => (companion.view ? (companion.view.config.theme ?? null) : undefined));
 
 const { current } = useLocale();
 watch(() => companion.view?.config.language, setLanguage, { immediate: true });
@@ -52,13 +60,6 @@ watch(
 );
 
 const message = computed(() => say(companion.failure ?? companion.view?.message ?? null));
-const connection = computed(() => {
-  if (companion.stopped) return t("noDaemon");
-  if (!companion.view) return t("searching");
-  const { base } = companion.view;
-  return base ? `${base.model} ${t("connected")}` : t("offline");
-});
-
 function open(next: Page) {
   page.value = next;
   companion.failure = null;
@@ -69,14 +70,12 @@ void companion.open();
 
 <template>
   <v-app>
-    <v-navigation-drawer permanent width="230">
+    <v-navigation-drawer permanent width="264">
       <div class="d-flex align-center ga-3 pa-5">
         <img :src="icon" alt="" width="36" height="36" />
-        <div>
-          <h1>Companion</h1>
-          <small class="text-medium-emphasis">{{ t("unofficial") }}</small>
-        </div>
+        <h1>Asetek Companion</h1>
       </div>
+      <ConnectionStatus />
       <v-list nav color="primary" prepend-gap="16">
         <v-list-item
           v-for="item in PAGES"
@@ -84,12 +83,22 @@ void companion.open();
           :active="item.id === page.id"
           :prepend-icon="item.icon"
           :title="t(item.id)"
-          :subtitle="item.component ? undefined : (companion.device(item.id)?.name ?? t('soon'))"
           @click="open(item)"
-        />
+        >
+          <template v-if="!item.component" #append>
+            <small class="text-medium-emphasis">{{ companion.device(item.id)?.name ?? t("soon") }}</small>
+          </template>
+        </v-list-item>
       </v-list>
       <template #append>
-        <p class="pa-5 text-medium-emphasis" role="status">{{ connection }}</p>
+        <v-list nav color="primary" prepend-gap="16">
+          <v-list-item
+            :active="page === ABOUT"
+            :prepend-icon="ABOUT.icon"
+            :title="t(ABOUT.id)"
+            @click="open(ABOUT)"
+          />
+        </v-list>
       </template>
     </v-navigation-drawer>
 
@@ -103,7 +112,8 @@ void companion.open();
           role="status"
           :text="message"
         />
-        <template v-if="companion.stopped">
+        <AboutPage v-if="page === ABOUT" />
+        <template v-else-if="companion.stopped">
           <h2>{{ t("noDaemon") }}</h2>
           <p>{{ t("noDaemonText") }}</p>
           <v-btn :loading="companion.busy" @click="companion.start">{{ t("start") }}</v-btn>
@@ -120,9 +130,6 @@ void companion.open();
 .v-navigation-drawer .v-list-item-title {
   font-size: 16px;
   line-height: 1.4;
-}
-.v-navigation-drawer .v-list-item-subtitle {
-  font-size: 14px;
 }
 .page {
   padding: 36px 48px;

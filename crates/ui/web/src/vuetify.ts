@@ -7,9 +7,9 @@ export default createVuetify({
   icons: { defaultSet: "mdi", aliases, sets: { mdi } },
   locale: { locale: "en", fallback: "en", messages: { en, es, fr } },
   theme: {
-    defaultTheme: "companion",
+    defaultTheme: "system",
     themes: {
-      companion: {
+      dark: {
         dark: true,
         colors: {
           background: "#0b0b0c",
@@ -19,7 +19,22 @@ export default createVuetify({
           primary: "#ff7a1a",
           "on-primary": "#160900",
           success: "#4cc38a",
+          warning: "#f5b83d",
           error: "#ff6b61",
+        },
+      },
+      light: {
+        dark: false,
+        colors: {
+          background: "#f4f4f6",
+          surface: "#ffffff",
+          "surface-variant": "#2a2a2e",
+          "on-surface-variant": "#ececee",
+          primary: "#c04a00",
+          "on-primary": "#ffffff",
+          success: "#1b7a4b",
+          warning: "#8a5a00",
+          error: "#c2362b",
         },
       },
     },

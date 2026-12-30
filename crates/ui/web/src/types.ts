@@ -14,7 +14,10 @@ export type Request =
 
 export type Option =
   | { name: "automatic" | "recommended" | "autostart"; value: boolean }
+  | { name: "theme"; value: Theme | null }
   | { name: "default_profile" | "language" | "model"; value: string | null };
+
+export type Theme = "light" | "dark";
 
 export interface Failure {
   code:
@@ -51,6 +54,7 @@ export interface Config {
   automatic: boolean;
   recommended: boolean;
   language?: string;
+  theme?: Theme;
   model?: string;
   games: Record<string, Choice>;
 }

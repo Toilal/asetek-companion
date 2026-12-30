@@ -23,6 +23,7 @@ fn main() -> Result<()> {
                 let _ = window.set_focus();
             }
         }))
+        .plugin(tauri_plugin_opener::init())
         .invoke_handler(tauri::generate_handler![request, start_daemon])
         .run(tauri::generate_context!())?;
     Ok(())

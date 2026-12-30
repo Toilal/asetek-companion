@@ -45,6 +45,11 @@ const profiles = computed(() => {
     ...names.map((name) => ({ value: name, title: name })),
   ];
 });
+const themes = computed(() => [
+  { value: null, title: t("themeSystem") },
+  { value: "light" as const, title: t("light") },
+  { value: "dark" as const, title: t("dark") },
+]);
 const languages = computed(() => [
   { value: null, title: t("system") },
   ...Object.entries(LANGUAGES).map(([value, title]) => ({ value, title })),
@@ -92,6 +97,16 @@ const languages = computed(() => [
   />
 
   <h3>{{ t("interface") }}</h3>
+  <div class="option">
+    <span>{{ t("theme") }}</span>
+    <v-select
+      :model-value="view.config.theme ?? null"
+      :items="themes"
+      :disabled="companion.busy"
+      :aria-label="t('theme')"
+      @update:model-value="companion.set({ name: 'theme', value: $event })"
+    />
+  </div>
   <div class="option">
     <span>{{ t("language") }}</span>
     <v-select

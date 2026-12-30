@@ -1,6 +1,6 @@
 use std::{collections::BTreeMap, fmt};
 
-pub use companion_core::config::{Choice, Config};
+pub use companion_core::config::{Choice, Config, Theme};
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
@@ -51,6 +51,7 @@ pub enum Setting {
     Recommended(bool),
     DefaultProfile(Option<String>),
     Language(Option<String>),
+    Theme(Option<Theme>),
     /// Wheelbase the user has, until one is read.
     Model(Option<String>),
     /// Start the daemon with the session.

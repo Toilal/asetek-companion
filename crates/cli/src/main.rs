@@ -2,7 +2,7 @@ use anyhow::{Context, Result, bail};
 use clap::{Args, Parser, Subcommand};
 use companion_ipc::{
     Choice, Endpoint, Failure, PresetState, PresetView, ProfileView, Request, Setting, Template,
-    VERSION, View, request, start_daemon, stop_daemon,
+    Theme, VERSION, View, request, start_daemon, stop_daemon,
 };
 
 /// Unofficial companion for Asetek SimSports wheelbases.
@@ -112,6 +112,11 @@ enum Opt {
     Language {
         #[arg(value_parser = ["en", "fr", "es"])]
         code: Option<String>,
+    },
+    /// Colors of the interface: light, dark (none: the system's)
+    Theme {
+        #[arg(value_parser = ["light", "dark"])]
+        theme: Option<String>,
     },
     /// Wheelbase you have, as long as it was never connected
     Model {
@@ -228,6 +233,10 @@ fn main() -> Result<()> {
                 Opt::Autostart { value } => Setting::Autostart(value),
                 Opt::AfterGame { profile } => Setting::DefaultProfile(profile),
                 Opt::Language { code } => Setting::Language(code),
+                Opt::Theme { theme } => Setting::Theme(theme.map(|name| match name.as_str() {
+                    "light" => Theme::Light,
+                    _ => Theme::Dark,
+                })),
                 Opt::Model { model } => Setting::Model(model),
             };
             (set(option)?, print_options)
@@ -440,6 +449,14 @@ fn print_options(view: &View) {
     println!(
         "language     {}",
         c.language.as_deref().unwrap_or("(system)")
+    );
+    println!(
+        "theme        {}",
+        match c.theme {
+            Some(Theme::Light) => "light",
+            Some(Theme::Dark) => "dark",
+            None => "(system)",
+        }
     );
     println!(
         "model        {}",

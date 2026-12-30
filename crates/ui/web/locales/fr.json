@@ -1,5 +1,5 @@
 {
-  "unofficial": "non officiel, sans lien avec Asetek",
+  "unofficial": "Application non officielle, sans lien avec Asetek. Asetek et RaceHub appartiennent à leur propriétaire.",
   "home": "Accueil",
   "wheelbase": "Base",
   "games": "Jeux",
@@ -119,5 +119,13 @@
   "m_circular": "{name} utilise déjà le profil de ce jeu.",
   "custom": "Personnalisé",
   "p_absent": "Absent de la base",
-  "difference": "{name} : {current} au lieu de {wanted}"
+  "difference": "{name} : {current} au lieu de {wanted}",
+  "about": "À propos",
+  "version": "Version",
+  "sourceCode": "Code source",
+  "license": "Licence",
+  "theme": "Thème",
+  "themeSystem": "Par défaut (système)",
+  "light": "Clair",
+  "dark": "Sombre"
 }

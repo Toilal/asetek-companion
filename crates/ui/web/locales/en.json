@@ -1,5 +1,5 @@
 {
-  "unofficial": "unofficial, not made by Asetek",
+  "unofficial": "An unofficial application, not affiliated with Asetek. Asetek and RaceHub belong to their owner.",
   "home": "Overview",
   "wheelbase": "Wheelbase",
   "games": "Games",
@@ -119,5 +119,13 @@
   "m_circular": "{name} already uses the profile of this game.",
   "custom": "Custom",
   "p_absent": "Not in the wheelbase",
-  "difference": "{name}: {current} instead of {wanted}"
+  "difference": "{name}: {current} instead of {wanted}",
+  "about": "About",
+  "version": "Version",
+  "sourceCode": "Source code",
+  "license": "License",
+  "theme": "Theme",
+  "themeSystem": "Default (system)",
+  "light": "Light",
+  "dark": "Dark"
 }

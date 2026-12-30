@@ -25,6 +25,13 @@ impl Choice {
     pub const CUSTOM: Self = Self::Custom { custom: true };
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Theme {
+    Light,
+    Dark,
+}
+
 /// Profiles are referenced by name: slot numbers move when one is deleted.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields, default)]
@@ -39,6 +46,9 @@ pub struct Config {
     /// Language of the interface. Unset: the system's.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub language: Option<String>,
+    /// Colors of the interface. Unset: the system's.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub theme: Option<Theme>,
     /// Extra folder of presets, used when Asetek's server has none or is
     /// unreachable. Unset: the usual RaceHub folder.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -57,6 +67,7 @@ impl Default for Config {
             automatic: true,
             recommended: true,
             language: None,
+            theme: None,
             presets_dir: None,
             model: None,
             games: BTreeMap::new(),

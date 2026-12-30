@@ -181,6 +181,7 @@ impl App {
                     Setting::Recommended(on) => config.recommended = on,
                     Setting::DefaultProfile(name) => config.default_profile = name,
                     Setting::Language(code) => config.language = code,
+                    Setting::Theme(theme) => config.theme = theme,
                     Setting::Autostart(_) | Setting::Model(_) => {}
                 })?;
                 (self.notify)(Notice::Language);
