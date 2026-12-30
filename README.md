@@ -135,6 +135,6 @@ The page is in `crates/ui/web`: Vue 3, Vuetify, Pinia and TypeScript 7. From the
 
 To add a language, translate `crates/ui/web/locales/en.json`, list it in `web/src/i18n.ts` and `vuetify.ts`, in the
 command line's `language` option and in the daemon's `tray/mod.rs`.
-See the [protocol](docs/PROTOCOL.md) and the [roadmap](docs/ROADMAP.md).
+See the [hardware specifications](docs/hardware/README.md) and the [roadmap](docs/ROADMAP.md).
 
 MIT license.

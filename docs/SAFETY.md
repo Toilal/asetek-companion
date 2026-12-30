@@ -13,7 +13,8 @@ Firmware updates belong to the official RaceHub.
 Commands that must never be added (wheelbase ids): 6 fresh start, 23 factory
 center, 28 and 30 drive init/restart, 33 drive connection, 99 bootloader,
 107 test mode, 122 hardware data, 150 drive parameters, 175 to 177 test commands.
-Any id not documented in [PROTOCOL.md](PROTOCOL.md) counts as forbidden.
+Any id missing from the "Commands this project sends" table of
+[wheelbase.md](hardware/wheelbase.md) counts as forbidden.
 
 Writing profiles (planned) will need the "save to flash" command. That stores
 settings, not firmware, but flash wears out: only on an explicit user action,
