@@ -5,6 +5,7 @@ use asetek_protocol::{Model, Settings};
 use companion_core::{
     Switcher, Target,
     config::Config,
+    custom,
     games::{Detector, Game},
     presets::{self, Match, Preset},
 };
@@ -69,6 +70,23 @@ fn switch(base: &mut Wheelbase, profile: &Profile, source: Source) -> Result<Swi
     })
 }
 
+/// Activates the stored profile that is `preset`. The sources tell whether its
+/// settings are the same, or only its name.
+fn switch_to(
+    base: &mut Wheelbase,
+    preset: &Preset,
+    missing: Failure,
+    [exact, name_only]: [Source; 2],
+) -> Result<Switched, Failure> {
+    let stored = read_all(base).map_err(failure)?;
+    let (found, kind) = find_preset(preset, &stored).ok_or(missing)?;
+    let source = match kind {
+        Match::Exact => exact,
+        Match::NameOnly => name_only,
+    };
+    switch(base, &found.profile, source)
+}
+
 /// Activates a slot, provided it still holds the profile the user saw.
 pub fn activate_slot(index: u16, name: &str) -> Result<Switched, Failure> {
     let mut base = Wheelbase::open().map_err(failure)?;
@@ -93,27 +111,32 @@ pub fn activate(target: &Target, config: &Config) -> Result<Switched, Failure> {
                     name: (*name).into(),
                 }
             })?;
-            let stored = read_all(&mut base).map_err(failure)?;
-            let (found, kind) =
-                find_preset(preset, &stored).ok_or_else(|| Failure::PresetMissing {
-                    name: (*name).into(),
-                })?;
-            let source = match kind {
-                Match::Exact => Source::Recommended,
-                Match::NameOnly => Source::Modified,
+            let missing = Failure::PresetMissing {
+                name: (*name).into(),
             };
-            switch(&mut base, &found.profile, source)
+            switch_to(
+                &mut base,
+                preset,
+                missing,
+                [Source::Recommended, Source::Modified],
+            )
+        }
+        Target::Custom(game) => {
+            let preset = custom::load(base.model(), game).ok_or_else(|| Failure::NoCustom {
+                name: game.name.into(),
+            })?;
+            let missing = Failure::CustomMissing {
+                name: preset.name.clone(),
+            };
+            let sources = [Source::Chosen, Source::CustomOutdated];
+            switch_to(&mut base, &preset, missing, sources)
         }
     }
 }
 
 pub enum Advice {
-    /// Neither on Asetek's server nor in the extra folder.
-    Unavailable,
     /// To be imported into the base.
-    Missing {
-        file: String,
-    },
+    Missing,
     Ready {
         slot: Profile,
     },
@@ -123,29 +146,18 @@ pub enum Advice {
     },
 }
 
-/// Compares each preset recommended for `game` with the base.
-pub fn advise(game: &Game, presets: &[Preset], stored: &[Stored]) -> Vec<(&'static str, Advice)> {
-    let advice = |name| {
-        let Some(preset) = presets.iter().find(|p| p.name == name) else {
-            return Advice::Unavailable;
-        };
-        match find_preset(preset, stored) {
-            None => Advice::Missing {
-                file: preset.path.display().to_string(),
-            },
-            Some((s, Match::Exact)) => Advice::Ready {
-                slot: s.profile.clone(),
-            },
-            Some((s, Match::NameOnly)) => Advice::Modified {
-                slot: s.profile.clone(),
-                differences: presets::differences(preset, &s.settings),
-            },
-        }
-    };
-    game.presets
-        .iter()
-        .map(|&(name, _)| (name, advice(name)))
-        .collect()
+/// Compares a preset with the profiles of the base.
+pub fn advise(preset: &Preset, stored: &[Stored]) -> Advice {
+    match find_preset(preset, stored) {
+        None => Advice::Missing,
+        Some((s, Match::Exact)) => Advice::Ready {
+            slot: s.profile.clone(),
+        },
+        Some((s, Match::NameOnly)) => Advice::Modified {
+            slot: s.profile.clone(),
+            differences: presets::differences(preset, &s.settings),
+        },
+    }
 }
 
 pub enum Event {

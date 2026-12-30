@@ -137,6 +137,7 @@ dependencies = [
  "directories",
  "embed-manifest",
  "ksni",
+ "serde",
  "serde_json",
  "sys-locale",
  "tao",

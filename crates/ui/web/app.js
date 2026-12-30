@@ -98,12 +98,16 @@ function table(headers, rows) {
   return el("table", {}, el("thead", {}, head), el("tbody", {}, ...rows));
 }
 
+/** Whether the profiles are known: read now, or the last time the base was on. */
+const profilesKnown = () => Boolean(view.base || view.profiles.length);
+
 function profileSelect(value, first, onchange, label) {
   const names = [...new Set(view.profiles.map((p) => p.name))];
-  const select = el("select", { disabled: busy, onchange: () => onchange(select.value || null) });
+  const known = profilesKnown();
+  const select = el("select", { disabled: busy || !known, onchange: () => onchange(select.value || null) });
   select.setAttribute("aria-label", label);
   select.append(new Option(first, ""));
-  if (value && !names.includes(value)) select.append(new Option(`${value} (${t("absent")})`, value));
+  if (value && !names.includes(value)) select.append(new Option(known ? `${value} (${t("absent")})` : value, value));
   select.append(...names.map((name) => new Option(name, name)));
   select.value = value ?? "";
   return select;
@@ -156,7 +160,7 @@ function home() {
     option("recommended"),
     el("label", { className: "option" }, t("afterGame"),
       profileSelect(config.default_profile, t("keep"), (name) => set("default_profile", name), t("afterGame"))),
-    el("h3", { textContent: t("service") }),
+    el("h3", { textContent: `${t("service")} ${view.version}` }),
     option("autostart"),
     el("h3", { textContent: t("interface") }),
     el("label", { className: "option" }, t("language"), languageSelect(config.language, (code) => set("language", code))),
@@ -164,7 +168,7 @@ function home() {
 }
 
 function format(name, value) {
-  const nm = view.base.max_torque_nm;
+  const nm = view.base?.max_torque_nm;
   if (name === "main_gain") return nm ? `${value} %  (${((value * nm) / 100).toLocaleString(language, { maximumFractionDigits: 1 })} Nm)` : `${value} %`;
   if (name === "max_angle") return `${value}°`;
   return name.endsWith("_gain") ? `${value} %` : String(value);
@@ -203,29 +207,224 @@ function wheelbase() {
   ];
 }
 
+const MODELS = { Invicta: "Invicta", Forte: "Forte", LaPrima: "La Prima", TonyKanaan: "Tony Kanaan" };
+
+function modelSelect() {
+  const select = el("select", { disabled: busy, onchange: () => call("set", { option: { name: "model", value: select.value || null } }) });
+  select.append(new Option(t("choose"), ""), ...Object.entries(MODELS).map(([key, name]) => new Option(name, key)));
+  select.value = view.config.model ?? "";
+  return el("label", { className: "option" }, t("model"), select);
+}
+
+// Values of the menu: "" for the default, "game", "custom", "asetek:<preset>", "stored".
+function choiceSelect(g, choice) {
+  const automatic = view.config.recommended && g.presets.length === 1;
+  const select = el("select", { disabled: busy || !view.model });
+  select.setAttribute("aria-label", `${t("profile")}: ${g.name}`);
+  select.append(new Option(automatic ? "Asetek" : t("autoNone"), ""));
+  if (!automatic) {
+    select.append(...g.presets.map((p) => new Option(g.presets.length > 1 ? `Asetek: ${p.name}` : "Asetek", `asetek:${p.name}`)));
+  }
+  select.append(new Option(t("otherGame"), "game"), new Option(t("custom"), "custom"));
+  if (typeof choice === "string") select.append(new Option(choice, "stored"));
+  select.value = picking === g.id || choice?.game ? "game" : typeof choice === "string" ? "stored" : choice?.custom ? "custom" : choice?.asetek && !automatic ? `asetek:${choice.asetek}` : "";
+  select.onchange = () => {
+    const { value } = select;
+    picking = value === "game" ? g.id : null;
+    if (picking) return render(true);
+    if (value === "custom") return customize(g);
+    if (value !== "stored") call("assign", { game: g.id, choice: value ? { asetek: value.slice("asetek:".length) } : null });
+  };
+  return select;
+}
+
+// The game for which another one is being chosen.
+let picking = null;
+
+/** The game whose profile this one uses, or null if they follow each other in circles. */
+function resolve(g) {
+  for (const seen = new Set(); g && !seen.has(g.id);) {
+    seen.add(g.id);
+    const other = view.config.games[g.id]?.game;
+    if (!other) return g;
+    g = view.games.find((o) => o.id === other);
+  }
+  return null;
+}
+
+/** What a game uses among Asetek's presets and custom profiles, or null. */
+function usedPreset(g) {
+  const choice = view.config.games[g.id];
+  if (choice?.custom) return g.custom;
+  if (choice?.asetek) return g.presets.find((p) => p.name === choice.asetek);
+  return !choice && view.config.recommended && g.presets.length === 1 ? g.presets[0] : null;
+}
+
+function otherGameSelect(g, choice) {
+  const select = el("select", { disabled: busy || !view.model });
+  select.setAttribute("aria-label", `${t("otherGame")}: ${g.name}`);
+  const others = view.games.filter((other) => {
+    if (other.id === choice?.game) return true;
+    const source = resolve(other);
+    return other.id !== g.id && source && source.id !== g.id && (usedPreset(source) || typeof view.config.games[source.id] === "string");
+  });
+  if (!choice?.game) select.append(new Option(t("choose"), ""));
+  select.append(...others.map((other) => new Option(other.name, other.id)));
+  select.value = choice?.game ?? "";
+  select.onchange = () => {
+    if (!select.value) return;
+    picking = null;
+    call("assign", { game: g.id, choice: { game: select.value } });
+  };
+  return select;
+}
+
+/** An asterisk that explains itself when pointed at. */
+function marker(text, detail = "") {
+  const node = el("span", { className: "marker", textContent: "*", tabIndex: 0 });
+  node.dataset.tip = detail ? `${text}\n${detail}` : text;
+  node.setAttribute("role", "img");
+  node.setAttribute("aria-label", node.dataset.tip);
+  return node;
+}
+
+/** From "main_gain 50/100, ...": what the wheelbase holds, and what is wanted. */
+function differences(detail) {
+  return detail.replace(/(\w+) (-?\d*)\/(-?\d+)(, )?/g, (_, name, current, wanted) =>
+    `${t("difference", { name: t(name), current: format(name, current), wanted: format(name, wanted) })}\n`).trim();
+}
+
+/** An alert if the wheelbase does not hold this profile as it is here. */
+function syncAlert(p, custom) {
+  if (p.state === "unavailable") return marker(t("p_unavailable"));
+  if (!profilesKnown() || p.state === "ready") return null;
+  const text = p.state === "missing" ? "p_missing" : custom ? "p_outdated" : "p_modified";
+  return marker(t(text), p.detail ? differences(p.detail) : p.file ?? "");
+}
+
+function gameAlert(g) {
+  const source = resolve(g);
+  if (!source) return null;
+  const choice = view.config.games[source.id];
+  if (typeof choice === "string") {
+    const stored = view.profiles.some((p) => p.name.toLowerCase() === choice.toLowerCase());
+    return profilesKnown() && !stored ? marker(t("p_absent")) : null;
+  }
+  const used = usedPreset(source);
+  if (used) return syncAlert(used, Boolean(choice?.custom));
+  if (choice?.custom) return marker(t("p_unavailable"));
+  return source.presets.length > 1 ? marker(t("p_choose")) : null;
+}
+
 function games() {
-  if (!view.games.length) return offline();
+  const game = editing && view.games.find((g) => g.id === editing.game);
+  if (game) return editor(game);
+  const known = profilesKnown();
   const rows = view.games.map((g) => {
     const choice = view.config.games[g.id];
-    const automatic = view.config.recommended && g.presets.length === 1;
-    const presets = g.presets.length === 0
-      ? [el("span", { textContent: t("p_none") })]
-      : g.presets.length > 1
-        ? [el("span", { textContent: t("p_choose") }), el("small", { textContent: g.presets.map((p) => p.name).join(", ") })]
-        : g.presets.map((p) => el("div", {},
-            el("span", { className: p.state === "ready" ? "ok" : p.state === "missing" ? "accent" : "", textContent: t(`p_${p.state}`) }),
-            el("small", { textContent: p.detail ?? p.slot ?? "" })));
     return el("tr", {},
       el("td", {}, g.name, g.id === view.running ? el("small", { className: "accent", textContent: t("playing") }) : null),
-      el("td", {}, profileSelect(choice, t(automatic ? "auto" : "autoNone"),
-        (profile) => call("assign", { game: g.id, profile }), `${t("profile")}: ${g.name}`)),
-      el("td", {}, ...presets));
+      el("td", {}, el("div", { className: "choice" }, choiceSelect(g, choice),
+        choice?.game || picking === g.id ? otherGameSelect(g, choice) : null,
+        choice?.custom ? button(t("edit"), () => edit(g), { className: "action quiet" }) : null,
+        gameAlert(g))));
   });
   return [
     el("h2", { textContent: t("games") }),
+    view.base ? null : el("p", { className: "note", textContent: `${t("offline")}. ${t(known ? "gamesLast" : view.model ? "gamesModel" : "gamesNever")}` }),
+    known ? null : modelSelect(),
     el("p", { textContent: `${t("gamesText")} ${t(`s_${view.presets}`)}` }),
-    table([t("gameColumn"), t("profile"), t("recommendation")], rows),
-  ];
+    table([t("gameColumn"), t("profile")], rows),
+  ].filter(Boolean);
+}
+
+// The custom profile being edited: { game, from, values }. Nothing is saved before "Save".
+let editing = null;
+
+function edit(g) {
+  editing = { game: g.id, from: null, values: g.custom ? editable(g.custom) : null };
+  render(true);
+}
+
+/** Chooses the custom profile, which starts as a copy of Asetek's, and opens it. */
+async function customize(g) {
+  const chosen = view.config.games[g.id]?.asetek;
+  const model = g.presets.length === 1 ? g.presets[0] : g.presets.find((p) => p.name === chosen);
+  if (g.custom || model?.file) {
+    await call("assign", { game: g.id, choice: { custom: true } });
+    if (notice || stopped) return;
+  }
+  edit(view.games.find((other) => other.id === g.id));
+}
+
+function editable(preset) {
+  const values = Object.fromEntries(preset.settings);
+  return Object.fromEntries(view.limits.filter(([name]) => name in values).map(([name]) => [name, values[name]]));
+}
+
+function templateSelect(g) {
+  const templates = [];
+  const group = (label, items) => {
+    if (!items.length) return null;
+    const node = el("optgroup", { label });
+    node.append(...items.map(([name, from, preset]) => new Option(name, templates.push([from, preset]) - 1)));
+    return node;
+  };
+  const asetek = (game) => game.presets.filter((p) => p.file).map((p) => [game.presets.length > 1 ? p.name : game.name, { asetek: p.name }, p]);
+  const others = view.games.filter((other) => other.id !== g.id);
+  const select = el("select", { disabled: busy });
+  select.append(...[
+    new Option(t("choose"), ""),
+    group(t("fromAsetek"), asetek(g)),
+    group(t("fromOther"), others.flatMap(asetek)),
+    group(t("fromCustom"), others.filter((other) => other.custom).map((other) => [other.name, { custom: other.id }, other.custom])),
+  ].filter(Boolean));
+  const current = JSON.stringify(editing.from);
+  select.value = String(templates.findIndex(([from]) => JSON.stringify(from) === current));
+  if (select.selectedIndex < 0) select.value = "";
+  select.onchange = () => {
+    if (!select.value) return;
+    const [from, preset] = templates[select.value];
+    editing = { ...editing, from, values: editable(preset) };
+    render(true);
+  };
+  return el("label", { className: "option" }, t("copyFrom"), select);
+}
+
+function field([name, min, max]) {
+  const value = editing.values[name];
+  const shown = el("output", { textContent: format(name, value) });
+  const input = el("input", { type: "range", min, max, value, disabled: busy, step: name === "max_angle" ? 10 : 1 });
+  input.oninput = () => {
+    editing.values[name] = Number(input.value);
+    shown.textContent = format(name, editing.values[name]);
+  };
+  return el("label", { className: "field" }, el("span", { textContent: t(name) }), input, shown);
+}
+
+function editor(g) {
+  const close = () => { editing = null; notice = null; render(true); };
+  const save = async () => {
+    const { from, values } = editing;
+    await call("customize", { game: g.id, from, settings: values });
+    if (notice || stopped) return;
+    editing.from = null;
+    render(true);
+  };
+  const saved = g.custom && view.config.games[g.id]?.custom;
+  return [
+    el("div", { className: "row" }, el("h2", { textContent: `${g.name}: ${t("custom")}` }), button(t("back"), close, { className: "action quiet" })),
+    el("p", { textContent: t(editing.values ? "customText" : "customEmpty") }),
+    templateSelect(g),
+    ...(editing.values ? [
+      el("div", { className: "fields" }, ...view.limits.filter(([name]) => name in editing.values).map(field)),
+      button(t("save"), save),
+    ] : []),
+    ...(saved && g.custom.state !== "ready" ? [
+      el("p", { className: "import", textContent: t("importText", { name: g.custom.name }) }),
+      el("p", { className: "path", textContent: g.custom.file }),
+    ] : []),
+  ].filter(Boolean);
 }
 
 const connected = (kind) => view?.devices.find((d) => d.kind === kind);
@@ -243,14 +442,14 @@ let last = "";
 function render(force = false) {
   // The view arrives every two seconds: do not disturb the page for nothing.
   const now = JSON.stringify([view, stopped, notice]);
-  if (!force && (now === last || document.activeElement?.tagName === "SELECT")) return;
+  if (!force && (now === last || ["SELECT", "INPUT"].includes(document.activeElement?.tagName))) return;
   last = now;
   applyLanguage();
 
   const nav = document.getElementById("nav");
   const focused = nav.contains(document.activeElement);
   nav.replaceChildren(...[...Object.keys(PAGES), ...PLANNED].map((id) => {
-    const item = el("button", { onclick: () => { page = id; notice = null; render(true); } }, t(id),
+    const item = el("button", { onclick: () => { page = id; editing = picking = null; notice = null; render(true); } }, t(id),
       PLANNED.includes(id) ? el("small", { textContent: connected(id)?.name ?? t("soon") }) : null);
     if (id === page) item.setAttribute("aria-current", "page");
     return item;

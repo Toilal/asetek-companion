@@ -1,6 +1,6 @@
-use std::fmt;
+use std::{collections::BTreeMap, fmt};
 
-use companion_core::config::Config;
+pub use companion_core::config::{Choice, Config};
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
@@ -15,15 +15,33 @@ pub enum Request {
         name: String,
         slot: Option<u16>,
     },
-    /// Without `profile`, the game goes back to automatic.
+    /// Without `choice`, the game goes back to automatic. A custom profile that
+    /// does not exist yet starts as a copy of Asetek's.
     Assign {
         game: String,
-        profile: Option<String>,
+        choice: Option<Choice>,
+    },
+    /// Edits the custom profile of a game, and chooses it. With `from`, it starts
+    /// again from a copy of that profile.
+    Customize {
+        game: String,
+        from: Option<Template>,
+        settings: BTreeMap<String, i32>,
     },
     Set {
         option: Setting,
     },
     Quit,
+}
+
+/// What a custom profile is copied from.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Template {
+    /// One of Asetek's presets, by name.
+    Asetek(String),
+    /// The custom profile of this game.
+    Custom(String),
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -33,6 +51,8 @@ pub enum Setting {
     Recommended(bool),
     DefaultProfile(Option<String>),
     Language(Option<String>),
+    /// Wheelbase the user has, until one is read.
+    Model(Option<String>),
     /// Start the daemon with the session.
     Autostart(bool),
 }
@@ -60,6 +80,18 @@ pub enum Failure {
     PresetUnavailable { name: String },
     #[error("Asetek preset \"{name}\" is not in the wheelbase: import it from RaceHub")]
     PresetMissing { name: String },
+    #[error("the custom profile \"{name}\" is not in the wheelbase: import it from RaceHub")]
+    CustomMissing { name: String },
+    #[error("there is no custom profile for \"{name}\" yet")]
+    NoCustom { name: String },
+    #[error("choose what to copy the custom profile of \"{name}\" from")]
+    NoTemplate { name: String },
+    #[error("\"{name}\" already uses the profile of this game")]
+    Circular { name: String },
+    #[error("the value of \"{name}\" is not allowed")]
+    BadValue { name: String },
+    #[error("connect the wheelbase once, or tell which one you have")]
+    NoModel,
     #[error("the profiles changed in the wheelbase: refresh and try again")]
     ProfilesChanged,
     #[error("{detail}")]
@@ -82,6 +114,8 @@ pub enum Source {
     Recommended,
     /// Asetek's preset, with other settings.
     Modified,
+    /// The user's own profile, edited since it was imported.
+    CustomOutdated,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -105,6 +139,7 @@ impl fmt::Display for Switched {
             Source::Chosen => "",
             Source::Recommended => " (recommended by Asetek)",
             Source::Modified => " (modified since Asetek's preset)",
+            Source::CustomOutdated => " (an older version: import it again from RaceHub)",
         })
     }
 }
@@ -140,6 +175,9 @@ pub enum PresetsState {
 pub struct View {
     /// Version of the daemon.
     pub version: String,
+    /// See [`build_of`](crate::build_of).
+    #[serde(default)]
+    pub build: u64,
     pub config: Config,
     pub presets: PresetsState,
     /// The daemon starts with the session.
@@ -153,6 +191,11 @@ pub struct View {
     /// Id of the running game.
     pub running: Option<String>,
     pub base: Option<Base>,
+    /// The wheelbase read last, or the one the user told.
+    pub model: Option<String>,
+    /// What custom profiles can change: setting, minimum, maximum.
+    pub limits: Vec<(String, i32, i32)>,
+    /// Without a `base`, those read last. Empty if none was ever read.
     pub profiles: Vec<ProfileView>,
     pub games: Vec<GameView>,
 }
@@ -195,7 +238,9 @@ pub struct ProfileView {
 pub struct GameView {
     pub id: String,
     pub name: String,
+    /// Asetek's.
     pub presets: Vec<PresetView>,
+    pub custom: Option<PresetView>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -204,8 +249,11 @@ pub struct PresetView {
     pub state: PresetState,
     /// Name of the stored profile.
     pub slot: Option<String>,
-    /// File to import if missing, differences if modified.
+    /// Differences if modified.
     pub detail: Option<String>,
+    /// To be imported with RaceHub.
+    pub file: Option<String>,
+    pub settings: Vec<(String, i32)>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

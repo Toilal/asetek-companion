@@ -99,6 +99,10 @@ impl Model {
         }
     }
 
+    pub fn from_preset_key(key: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|m| m.preset_key() == key)
+    }
+
     pub fn max_torque_nm(self) -> Option<u16> {
         match self {
             Self::Invicta => Some(27),

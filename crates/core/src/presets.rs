@@ -145,6 +145,16 @@ fn load(dir: &Path, model: &str) -> Result<Vec<Preset>> {
     Ok(presets)
 }
 
+/// Reads one preset, whatever the model it is for.
+pub fn read(path: &Path) -> Option<Preset> {
+    let (name, _, settings) = parse(&fs::read_to_string(path).ok()?)?;
+    Some(Preset {
+        name,
+        settings,
+        path: path.into(),
+    })
+}
+
 fn parse(text: &str) -> Option<(String, String, Settings)> {
     let doc = roxmltree::Document::parse(text.trim_start_matches('\u{feff}')).ok()?;
     let root = doc.root_element();

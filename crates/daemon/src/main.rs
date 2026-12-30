@@ -5,6 +5,7 @@
 mod app;
 mod autostart;
 mod service;
+mod snapshot;
 mod tray;
 mod view;
 

@@ -1,18 +1,27 @@
-use crate::{config::Config, games};
+use crate::{
+    config::{Choice, Config},
+    games::{self, Game},
+};
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Clone)]
 pub enum Target {
     /// Chosen by the user.
     Named(String),
     /// Asetek's preset of this name.
     Recommended(&'static str),
+    /// The user's own profile for this game.
+    Custom(&'static Game),
 }
 
 fn target(game: &str, config: &Config) -> Option<Target> {
-    if let Some(name) = config.games.get(game) {
-        return Some(Target::Named(name.clone()));
+    let (game, choice) = config.resolve(games::by_id(game)?)?;
+    match choice {
+        Some(Choice::Stored(name)) => return Some(Target::Named(name.clone())),
+        Some(Choice::Asetek { asetek }) => return game.preset(asetek).map(Target::Recommended),
+        Some(Choice::Custom { custom: true }) => return Some(Target::Custom(game)),
+        Some(Choice::Custom { custom: false } | Choice::Game { .. }) | None => {}
     }
-    match games::by_id(game)?.presets {
+    match game.presets {
         [(preset, _)] if config.recommended => Some(Target::Recommended(preset)),
         _ => None,
     }
@@ -59,29 +68,49 @@ mod tests {
     fn switches_once_per_game_change() {
         let config = Config {
             default_profile: Some("Desk".into()),
-            games: [("acc".into(), "ACC Soft".into())].into(),
+            games: [
+                ("acc".into(), Choice::Stored("ACC Soft".into())),
+                ("wrc".into(), Choice::CUSTOM),
+                (
+                    "iracing".into(),
+                    Choice::Asetek {
+                        asetek: "iRacing - GT".into(),
+                    },
+                ),
+            ]
+            .into(),
             ..Config::default()
         };
-        let named = |name: &str| Target::Named(name.into());
+        let show = |s: &Switcher| match s.pending() {
+            None => String::new(),
+            Some(Target::Named(name)) => name.clone(),
+            Some(Target::Recommended(name)) => format!("asetek {name}"),
+            Some(Target::Custom(game)) => format!("custom {}", game.id),
+        };
         let mut s = Switcher::default();
         assert!(!s.observe(None, &config)); // starting up changes nothing
-        assert_eq!(s.pending(), None);
+        assert_eq!(show(&s), "");
 
         assert!(s.observe(Some("acc"), &config));
-        assert_eq!(s.pending(), Some(&named("ACC Soft")));
+        assert_eq!(show(&s), "ACC Soft");
         assert!(!s.observe(Some("acc"), &config));
-        assert_eq!(s.pending(), Some(&named("ACC Soft"))); // failed: retried
+        assert_eq!(show(&s), "ACC Soft"); // failed: retried
         s.done();
         s.observe(Some("acc"), &config);
-        assert_eq!(s.pending(), None);
+        assert_eq!(show(&s), "");
 
         s.observe(Some("lmu"), &config); // no rule: Asetek's preset
-        assert_eq!(s.pending(), Some(&Target::Recommended("Le Mans Ultimate")));
-        s.observe(Some("iracing"), &config); // several presets: not ours to choose
-        assert_eq!(s.pending(), None);
-        s.observe(Some("ets2"), &config); // no preset
-        assert_eq!(s.pending(), None);
+        assert_eq!(show(&s), "asetek Le Mans Ultimate");
+        s.observe(Some("iracing"), &config);
+        assert_eq!(show(&s), "asetek iRacing - GT");
         s.observe(None, &config);
-        assert_eq!(s.pending(), Some(&named("Desk")));
+        s.observe(Some("iracing"), &Config::default()); // several presets: not ours to choose
+        assert_eq!(show(&s), "");
+        s.observe(Some("wrc"), &config);
+        assert_eq!(show(&s), "custom wrc");
+        s.observe(Some("ets2"), &config); // no preset
+        assert_eq!(show(&s), "");
+        s.observe(None, &config);
+        assert_eq!(show(&s), "Desk");
     }
 }

@@ -14,6 +14,13 @@ pub struct Game {
     pub presets: &'static [(&'static str, &'static str)],
 }
 
+impl Game {
+    /// The name of one of the presets, if there is one of this name.
+    pub fn preset(&self, name: &str) -> Option<&'static str> {
+        self.presets.iter().map(|p| p.0).find(|p| *p == name)
+    }
+}
+
 macro_rules! games {
     ($($id:literal, $name:literal, [$($process:literal),+], [$($preset:expr),*];)+) => {
         pub const GAMES: &[Game] = &[$(Game {

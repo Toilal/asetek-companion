@@ -1,17 +1,24 @@
 use std::{
+    collections::BTreeMap,
     sync::{Arc, Mutex, MutexGuard, PoisonError},
     thread,
     time::{Duration, Instant},
 };
 
 use asetek_device::Wheelbase;
-use asetek_protocol::Model;
-use companion_core::{config::Config, games, presets};
-use companion_ipc::{Failure, Message, PresetsState, Reply, Request, Setting, View};
+use asetek_protocol::{Model, SETTINGS, Settings};
+use companion_core::{
+    config::{Choice, Config},
+    custom, games, presets,
+};
+use companion_ipc::{
+    Failure, Message, PresetsState, Reply, Request, Setting, Template, VERSION, View, build_of,
+};
 
 use crate::{
     autostart,
     service::{self, Automation, Event, failure},
+    snapshot::Snapshot,
     view,
 };
 
@@ -33,12 +40,18 @@ pub struct App {
     device: Mutex<()>,
     /// The last wheelbase seen.
     model: Mutex<Option<Model>>,
+    /// The last profiles read, maybe by a previous run.
+    snapshot: Mutex<Option<Snapshot>>,
     refreshed: Mutex<Option<Instant>>,
     notify: Box<dyn Fn(Notice) + Send + Sync>,
 }
 
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+fn game(id: &str) -> Result<&'static games::Game, Failure> {
+    games::by_id(id).ok_or_else(|| Failure::UnknownGame { name: id.into() })
 }
 
 impl App {
@@ -54,19 +67,24 @@ impl App {
             }
         };
         let view = View {
-            version: env!("CARGO_PKG_VERSION").into(),
+            version: VERSION.into(),
+            build: std::env::current_exe().map_or(0, |exe| build_of(&exe)),
+            limits: view::limits(),
             message: config_error.clone().map(Message::Failed),
             ..View::default()
         };
-        Arc::new(Self {
+        let app = Arc::new(Self {
             config: Mutex::new(config),
             config_error,
             view: Mutex::new(view),
             device: Mutex::default(),
             model: Mutex::default(),
+            snapshot: Mutex::new(Snapshot::load()),
             refreshed: Mutex::default(),
             notify,
-        })
+        });
+        app.show_snapshot();
+        app
     }
 
     pub fn start(self: &Arc<Self>) {
@@ -103,16 +121,54 @@ impl App {
                 lock(&self.view).message = Some(Message::Switched(done));
                 self.refresh(false);
             }
-            Request::Assign { game, profile } => {
-                if games::by_id(&game).is_none() {
-                    return Err(Failure::UnknownGame { name: game });
+            Request::Assign { game: id, choice } => {
+                let game = game(&id)?;
+                match &choice {
+                    Some(Choice::Asetek { asetek }) if game.preset(asetek).is_none() => {
+                        return Err(Failure::PresetUnavailable {
+                            name: asetek.clone(),
+                        });
+                    }
+                    Some(Choice::Game { game: other }) => {
+                        let other = self::game(other)?;
+                        let mut config = lock(&self.config).clone();
+                        config.games.extend(choice.clone().map(|c| (id, c)));
+                        if config.resolve(game).is_none() {
+                            return Err(Failure::Circular {
+                                name: other.name.into(),
+                            });
+                        }
+                        self.edit(|current| *current = config)?;
+                    }
+                    Some(Choice::Custom { .. }) => {
+                        self.customize(game, None, &BTreeMap::new())?;
+                    }
+                    _ => {
+                        self.edit(|config| {
+                            match choice {
+                                Some(choice) => config.games.insert(id, choice),
+                                None => config.games.remove(&id),
+                            };
+                        })?;
+                    }
                 }
-                self.edit(|config| {
-                    match profile {
-                        Some(profile) => config.games.insert(game, profile),
-                        None => config.games.remove(&game),
-                    };
-                })?;
+            }
+            Request::Customize {
+                game: id,
+                from,
+                settings,
+            } => self.customize(game(&id)?, from, &settings)?,
+            Request::Set {
+                option: Setting::Model(key),
+            } => {
+                if key
+                    .as_deref()
+                    .is_some_and(|k| Model::from_preset_key(k).is_none())
+                {
+                    return Err(Failure::NoModel);
+                }
+                self.edit(|config| config.model = key)?;
+                self.show_snapshot();
             }
             Request::Set {
                 option: Setting::Autostart(on),
@@ -125,7 +181,7 @@ impl App {
                     Setting::Recommended(on) => config.recommended = on,
                     Setting::DefaultProfile(name) => config.default_profile = name,
                     Setting::Language(code) => config.language = code,
-                    Setting::Autostart(_) => {}
+                    Setting::Autostart(_) | Setting::Model(_) => {}
                 })?;
                 (self.notify)(Notice::Language);
             }
@@ -174,6 +230,9 @@ impl App {
         let devices = asetek_device::connected().unwrap_or_default();
         lock(&self.view).devices = devices.into_iter().map(view::device).collect();
         if let Err(e) = self.try_refresh(full) {
+            if full {
+                self.show_snapshot();
+            }
             let mut view = lock(&self.view);
             view.base = None;
             view.error = Some(e);
@@ -195,21 +254,97 @@ impl App {
             (base.model(), status, stored.map_err(failure)?)
         };
         *lock(&self.model) = Some(model);
-        let read = stored.map(|stored| {
-            let presets = service::load_presets(&lock(&self.config).clone(), model);
-            (
-                stored.iter().map(view::profile).collect(),
-                view::games(&presets, &stored),
-            )
-        });
-        let mut view = lock(&self.view);
-        if let Some((profiles, games)) = read {
-            view.profiles = profiles;
-            view.games = games;
+        if let Some(stored) = stored {
+            let snapshot = Snapshot { model, stored };
+            // Without the file, only the next start with the base off shows less.
+            let _ = snapshot.save();
+            *lock(&self.snapshot) = Some(snapshot);
+            self.show_snapshot();
         }
+        let mut view = lock(&self.view);
         view.base = Some(view::base(model, &status));
         view.error = None;
         Ok(())
+    }
+
+    /// The wheelbase read last, or the one the user told.
+    fn known_model(&self) -> Option<Model> {
+        let read = lock(&self.snapshot).as_ref().map(|s| s.model);
+        read.or_else(|| lock(&self.config).model())
+    }
+
+    fn customize(
+        &self,
+        game: &'static games::Game,
+        from: Option<Template>,
+        settings: &BTreeMap<String, i32>,
+    ) -> Result<(), Failure> {
+        if let Some(e) = &self.config_error {
+            return Err(e.clone());
+        }
+        let model = self.known_model().ok_or(Failure::NoModel)?;
+        let config = lock(&self.config).clone();
+        let asetek = |name: &str| {
+            let mut presets = service::load_presets(&config, model).into_iter();
+            presets
+                .find(|p| p.name == name)
+                .ok_or_else(|| Failure::PresetUnavailable { name: name.into() })
+        };
+        let template = match from {
+            Some(Template::Asetek(name)) => asetek(&name)?,
+            Some(Template::Custom(id)) => {
+                let from = self::game(&id)?;
+                custom::load(model, from).ok_or_else(|| Failure::NoCustom {
+                    name: from.name.into(),
+                })?
+            }
+            None => match (custom::load(model, game), config.games.get(game.id)) {
+                (Some(current), _) => current,
+                (None, Some(Choice::Asetek { asetek: name })) => asetek(name)?,
+                (None, _) => match game.presets {
+                    [(name, _)] => asetek(name)?,
+                    _ => {
+                        return Err(Failure::NoTemplate {
+                            name: game.name.into(),
+                        });
+                    }
+                },
+            },
+        };
+        let mut changes = Settings::new();
+        for (name, &value) in settings {
+            let id = SETTINGS.iter().find(|s| view::setting(s.1) == name);
+            match id {
+                Some(&(id, _)) if custom::is_allowed(id, value) => changes.insert(id, value),
+                _ => return Err(Failure::BadValue { name: name.clone() }),
+            };
+        }
+        custom::save(model, game, &template, &changes).map_err(Failure::other)?;
+        self.edit(|config| {
+            config.games.insert(game.id.into(), Choice::CUSTOM);
+        })?;
+        self.show_snapshot();
+        Ok(())
+    }
+
+    /// Fills the profiles and the games, which need no connected wheelbase.
+    fn show_snapshot(&self) {
+        let config = lock(&self.config).clone();
+        let model = self.known_model();
+        let presets = model.map(|m| service::load_presets(&config, m));
+        let customs = model.map(custom::all).unwrap_or_default();
+        let (profiles, games) = {
+            let snapshot = lock(&self.snapshot);
+            let stored = snapshot.as_ref().map_or(&[][..], |s| &s.stored);
+            (
+                stored.iter().map(view::profile).collect(),
+                view::games(&presets.unwrap_or_default(), &customs, stored),
+            )
+        };
+        let mut view = lock(&self.view);
+        view.model = model.map(|m| m.preset_key().into());
+        view.profiles = profiles;
+        view.games = games;
     }
 
     fn watch_games(&self) {
@@ -250,13 +385,13 @@ impl App {
             .map(|m| (m, Instant::now()))
             .collect();
         loop {
-            let model = *lock(&self.model);
-            match model {
-                None => self.refresh(false),
-                Some(model) if next.iter().all(|(m, _)| *m != model) => {
-                    next.push((model, Instant::now()));
-                }
-                Some(_) => {}
+            if lock(&self.model).is_none() {
+                self.refresh(false);
+            }
+            if let Some(model) = self.known_model()
+                && next.iter().all(|(m, _)| *m != model)
+            {
+                next.push((model, Instant::now()));
             }
             for (model, due) in &mut next {
                 if Instant::now() < *due {

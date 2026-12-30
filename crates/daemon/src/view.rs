@@ -1,7 +1,11 @@
 //! Fills the [`View`] sent to clients.
 
-use asetek_protocol::{Kind, Model, SETTINGS, Status, is_ui_state};
-use companion_core::{games::GAMES, presets::Preset};
+use asetek_protocol::{Kind, Model, SETTINGS, Settings, Status, is_ui_state};
+use companion_core::{
+    custom::LIMITS,
+    games::{GAMES, Game},
+    presets::Preset,
+};
 use companion_ipc::{Base, Device, DeviceKind, GameView, PresetState, PresetView, ProfileView};
 
 use crate::service::{Advice, Stored, advise};
@@ -32,47 +36,70 @@ pub fn base(model: Model, status: &Status) -> Base {
     }
 }
 
-pub fn profile(stored: &Stored) -> ProfileView {
-    let settings = SETTINGS
+/// Name of a setting outside of the protocol.
+pub fn setting(name: &str) -> &str {
+    name.trim_start_matches("addr_")
+}
+
+fn settings(settings: &Settings) -> Vec<(String, i32)> {
+    SETTINGS
         .iter()
         .filter(|(id, _)| !is_ui_state(*id))
-        .filter_map(|(id, name)| {
-            Some((
-                name.trim_start_matches("addr_").into(),
-                *stored.settings.get(id)?,
-            ))
-        })
-        .collect();
+        .filter_map(|(id, name)| Some((setting(name).into(), *settings.get(id)?)))
+        .collect()
+}
+
+pub fn profile(stored: &Stored) -> ProfileView {
     ProfileView {
         index: stored.profile.index,
         name: stored.profile.name.clone(),
-        settings,
+        settings: settings(&stored.settings),
     }
 }
 
-pub fn games(presets: &[Preset], stored: &[Stored]) -> Vec<GameView> {
-    let preset = |(name, advice): (&str, Advice)| {
-        let (state, slot, detail) = match advice {
-            Advice::Unavailable => (PresetState::Unavailable, None, None),
-            Advice::Missing { file } => (PresetState::Missing, None, Some(file)),
-            Advice::Ready { slot } => (PresetState::Ready, Some(slot.name), None),
-            Advice::Modified { slot, differences } => {
-                (PresetState::Modified, Some(slot.name), Some(differences))
-            }
-        };
-        PresetView {
-            name: name.into(),
-            state,
-            slot,
-            detail,
+pub fn limits() -> Vec<(String, i32, i32)> {
+    let name = |id| SETTINGS.iter().find(|s| s.0 == id).map(|s| setting(s.1));
+    LIMITS
+        .iter()
+        .filter_map(|&(id, min, max)| Some((name(id)?.into(), min, max)))
+        .collect()
+}
+
+fn preset(name: &str, preset: Option<&Preset>, stored: &[Stored]) -> PresetView {
+    let (state, slot, detail) = match preset.map(|p| advise(p, stored)) {
+        None => (PresetState::Unavailable, None, None),
+        Some(Advice::Missing) => (PresetState::Missing, None, None),
+        Some(Advice::Ready { slot }) => (PresetState::Ready, Some(slot.name), None),
+        Some(Advice::Modified { slot, differences }) => {
+            (PresetState::Modified, Some(slot.name), Some(differences))
         }
     };
+    PresetView {
+        name: name.into(),
+        state,
+        slot,
+        detail,
+        file: preset.map(|p| p.path.display().to_string()),
+        settings: preset.map(|p| settings(&p.settings)).unwrap_or_default(),
+    }
+}
+
+pub fn games(
+    presets: &[Preset],
+    customs: &[(&'static Game, Preset)],
+    stored: &[Stored],
+) -> Vec<GameView> {
+    let asetek = |name: &str| preset(name, presets.iter().find(|p| p.name == name), stored);
     GAMES
         .iter()
         .map(|g| GameView {
             id: g.id.into(),
             name: g.name.into(),
-            presets: advise(g, presets, stored).into_iter().map(preset).collect(),
+            presets: g.presets.iter().map(|(name, _)| asetek(name)).collect(),
+            custom: customs
+                .iter()
+                .find(|(game, _)| game.id == g.id)
+                .map(|(_, p)| preset(&p.name, Some(p), stored)),
         })
         .collect()
 }
