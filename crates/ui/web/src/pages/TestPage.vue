@@ -2,10 +2,13 @@
 import { Channel, invoke } from "@tauri-apps/api/core";
 import { computed, onBeforeUnmount, onMounted, shallowRef } from "vue";
 import ControllerInputs from "../components/ControllerInputs.vue";
+import PedalsPreview from "../components/PedalsPreview.vue";
 import SteeringPreview from "../components/SteeringPreview.vue";
+import WheelPreview from "../components/WheelPreview.vue";
 import { t } from "../i18n.ts";
 import { KINDS, keyed, steeringAxis, track, type Tried } from "../inputs.ts";
 import type { Controller, Inputs, View } from "../types.ts";
+import { WHEELS } from "../wheels.ts";
 
 const props = defineProps<{ view: View }>();
 
@@ -107,11 +110,22 @@ const steering = (controller: Controller) => controller.axes[steeringAxis(contro
       :class="{ wide: device.kind === 'wheelbase' || device.kind === 'wheel' }"
     >
       <h3>{{ t(device.kind) }} {{ device.name }}</h3>
+      <WheelPreview
+        v-if="device.kind === 'wheel' && device.name in WHEELS"
+        :name="device.name"
+        :controllers="device.controllers.map(([, controller]) => controller)"
+        :tried="device.controllers.map(([key]) => tried[key])"
+      />
       <div v-for="[key, controller] in device.controllers" :key="key">
         <SteeringPreview
           v-if="device.kind === 'wheelbase' && controller.received && steering(controller) !== undefined"
           :value="steering(controller)!"
           :range="range"
+        />
+        <PedalsPreview
+          v-if="device.kind === 'pedals' && controller.received"
+          :controller="controller"
+          :tried="tried[key]"
         />
         <ControllerInputs :controller="controller" :tried="tried[key]" />
       </div>

@@ -21,6 +21,7 @@ chose for that game or, if you chose none, the one Asetek recommends.
 | A custom profile per game, from Asetek's or another game's | yes, imported with RaceHub |
 | Write profiles into the wheelbase | not yet: use RaceHub |
 | Test page: rotation, buttons, pedals, handbrake and shifter, live | yes, not yet tried on hardware |
+| Drawing of the wheel on the Test page | Forte GT |
 | Configure pedals, wheels, handbrake, shifter | not yet: use RaceHub |
 | Firmware updates | never: use RaceHub ([safety rules](docs/SAFETY.md)) |
 

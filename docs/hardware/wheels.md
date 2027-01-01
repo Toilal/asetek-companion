@@ -1,6 +1,7 @@
 # Steering wheels
 
-Only the LED commands are known, for the Forte Formula Pro `f402`. Everything here is **reported** by
+Only the LED commands of the Forte Formula Pro `f402` and the controls of the Forte GT `f207` are known.
+Everything about LEDs is **reported** by
 [asetek-button-leds](https://github.com/Haarie/asetek-button-leds) (RaceHub 4.5.2, wheel firmware
 1.22.135): this project has not tried it and sends nothing to wheels.
 
@@ -74,6 +75,17 @@ Forte Formula Pro:
 | 29 to 32 | TC ring |
 | 21 to 24 | TC2 ring |
 | 25 to 28 | ENGINE ring |
+
+## Controls of the Forte GT
+
+**Reported** by a [review](https://simracing-pc.de/en/2023/11/20/asetek-forte-button-box-and-wheel-rims-review/):
+8 push buttons, 2 two-way toggle switches, 2 seven-way joysticks (4 directions, press, turn left and right),
+3 rotary switches (12 positions or pulses), 4 thumb encoders and 2 shifter paddles. Paddles can be added:
+2 magnetic and 2 analogue ones.
+
+RaceHub has a "legacy input mode" for this wheel, for games that accept fewer inputs.
+
+Which button number each control sends is unknown. The Test page lets the user link them.
 
 ## Unknown
 
